@@ -1,0 +1,662 @@
+{% extends 'base.html' %}
+
+{% block title %}Questionnaire - {{ vessel_category.name }} - Legislation Tool{% endblock %}
+
+{% block extra_css %}
+<style>
+    .result-section {
+        margin-bottom: 2rem;
+    }
+    
+    /* Raw response styling */
+    .raw-response {
+        background-color: #ffffff;
+        border: 1px solid #e0e0e0;
+        border-radius: 6px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        padding: 1.25rem;
+        margin-bottom: 1.5rem;
+        overflow: hidden;
+        border-top: 4px solid #0077cc;
+    }
+    
+    .content-title {
+        font-weight: bold;
+        margin-bottom: 0.5rem;
+    }
+    
+    /* Improved markdown styling */
+    .markdown-list {
+        margin-top: 0.5rem;
+        margin-bottom: 0.5rem;
+        padding-left: 1.5rem;
+        list-style-type: disc;
+    }
+    
+    .markdown-list li {
+        margin-bottom: 0.5rem;
+        display: list-item;
+    }
+    
+    li.bullet-item {
+        display: list-item;
+        margin-bottom: 0.5rem;
+    }
+    
+    .markdown-list ul {
+        padding-left: 1.5rem;
+        margin-top: 0.5rem;
+        margin-bottom: 0.5rem;
+    }
+    
+    /* Improved text styling */
+    .raw-response strong {
+        color: #333;
+        font-weight: 600;
+    }
+    
+    .raw-response h1, 
+    .raw-response h2, 
+    .raw-response h3, 
+    .raw-response h4, 
+    .raw-response h5 {
+        margin-top: 1.25rem;
+        margin-bottom: 0.75rem;
+        font-weight: 600;
+        color: #333;
+    }
+    
+    .raw-response h1 {
+        font-size: 1.5rem;
+        border-bottom: 1px solid rgba(0,0,0,0.1);
+        padding-bottom: 0.5rem;
+    }
+    
+    .raw-response h2 {
+        font-size: 1.3rem;
+        border-bottom: 1px solid rgba(0,0,0,0.1);
+        padding-bottom: 0.5rem;
+    }
+    
+    .raw-response h3 {
+        font-size: 1.1rem;
+    }
+    
+    .raw-response blockquote {
+        border-left: 4px solid #e0e0e0;
+        padding-left: 1rem;
+        margin-left: 0;
+        color: #555;
+    }
+    
+    .raw-response table {
+        border-collapse: collapse;
+        width: 100%;
+        margin-bottom: 1rem;
+    }
+    
+    .raw-response table th,
+    .raw-response table td {
+        border: 1px solid #e0e0e0;
+        padding: 0.5rem;
+    }
+    
+    .raw-response table th {
+        background-color: #f5f5f5;
+    }
+    
+    .raw-response hr {
+        margin: 1.5rem 0;
+        border: 0;
+        border-top: 1px solid #e0e0e0;
+    }
+    
+    .raw-response code {
+        background-color: #f5f5f5;
+        padding: 0.2rem 0.4rem;
+        border-radius: 3px;
+        font-family: monospace;
+        font-size: 0.9em;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <h2 class="section-title">{{ vessel_category.name }} Questionnaire</h2>
+        <p class="lead">Select a section to view questions and get answers based on maritime legislation.</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <!-- Predefined Questions Card -->
+        <div class="card">
+            <div class="card-header">
+                <h3 class="mb-0">{{ questionnaire.title }}</h3>
+            </div>
+            <div class="card-body">
+                {% if questionnaire.description %}
+                <p class="mb-4">{{ questionnaire.description }}</p>
+                {% endif %}
+                
+                {% if questions %}
+                    {% regroup questions by section as section_list %}
+                    
+                    <div class="mb-4">
+                        <label for="section-selector" class="form-label">Choose a Questionnaire Section:</label>
+                        <select id="section-selector" class="form-select" onchange="showSection()">
+                            {% for section in section_list %}
+                                <option value="section-{{ forloop.counter }}">{{ section.grouper.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    {% for section in section_list %}
+                        <div id="section-{{ forloop.counter }}" class="section-content" {% if not forloop.first %}style="display: none;"{% endif %}>
+                            <h4 class="mb-3">{{ section.grouper.name }}</h4>
+                            
+                            <form method="post" action="{% url 'results' vessel_id=vessel_category.id %}" id="form-{{ forloop.counter }}">
+                                {% csrf_token %}
+                                <input type="hidden" name="section" value="{{ section.grouper.name }}">
+                                
+                                <ul class="list-group mb-4">
+                                    {% for question in section.list %}
+                                        <li class="list-group-item question-item" id="question-item-{{ question.id }}">
+                                            <div class="fw-bold">{{ question.text }}</div>
+                                            <input type="hidden" name="question_ids" value="{{ question.id }}">
+                                            
+                                            <!-- Individual question processing button -->
+                                            <div class="mt-2">
+                                                <button type="button" class="btn btn-sm btn-outline-primary process-question-btn" 
+                                                        data-question-id="{{ question.id }}">
+                                                    Process This Question
+                                                </button>
+                                                
+                                                <!-- Individual loading indicator -->
+                                                <div class="question-loading-indicator" id="question-loading-{{ question.id }}" style="display: none;">
+                                                    <div class="spinner-border spinner-border-sm text-primary" role="status">
+                                                        <span class="visually-hidden">Loading...</span>
+                                                    </div>
+                                                    <span class="ms-2">Processing...</span>
+                                                </div>
+                                            </div>
+                                            
+                                            <!-- Response container -->
+                                            <div class="question-response mt-3" id="question-response-{{ question.id }}" style="display: none;">
+                                                <div class="card">
+                                                    <div class="card-body">
+                                                        <div class="response-content"></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                                
+                                <hr class="my-4">
+                                
+                                <!-- Custom Question Section - Improved styling -->
+                                <div class="custom-question-section">
+                                    <h4 class="mb-3">Ask Your Own Question</h4>
+                                    <div class="card border-primary">
+                                        <div class="card-header bg-primary text-white">
+                                            <h5 class="mb-0">Can't find what you're looking for?</h5>
+                                        </div>
+                                        <div class="card-body">
+                                            <p class="mb-3">Have a specific question about {{ vessel_category.name }} vessels that's not covered above? Ask it here to get a customized answer.</p>
+                                            
+                                            <div class="mb-3">
+                                                <label for="custom-question-{{ forloop.counter }}" class="form-label">Your Question:</label>
+                                                <textarea id="custom-question-{{ forloop.counter }}" class="form-control custom-question-input" rows="3" placeholder="Enter your question about maritime legislation..."></textarea>
+                                            </div>
+                                            
+                                            <div class="d-grid">
+                                                <button type="button" class="btn btn-primary process-custom-btn" data-section="{{ forloop.counter }}">
+                                                    Get Answer
+                                                </button>
+                                            </div>
+                                            
+                                            <!-- Custom question loading indicator -->
+                                            <div class="custom-question-loading" id="custom-loading-{{ forloop.counter }}" style="display: none;">
+                                                <div class="text-center mt-3">
+                                                    <div class="spinner-border text-primary" role="status">
+                                                        <span class="visually-hidden">Loading...</span>
+                                                    </div>
+                                                    <p class="mt-2">Processing your question... This may take a few moments.</p>
+                                                </div>
+                                            </div>
+                                            
+                                            <!-- Custom question response container -->
+                                            <div class="custom-question-response mt-4" id="custom-response-{{ forloop.counter }}" style="display: none;">
+                                                <h5 class="mb-3">Answer</h5>
+                                                <div class="card">
+                                                    <div class="card-body">
+                                                        <div class="custom-response-content" id="custom-content-{{ forloop.counter }}"></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <hr class="my-4">
+                                
+                                <div class="d-grid gap-2">
+                                    <button type="submit" class="btn btn-primary" id="submit-btn-{{ forloop.counter }}">Get Answers for All Questions</button>
+                                    <div id="loading-indicator-{{ forloop.counter }}" class="text-center mt-3" style="display: none;">
+                                        <div class="spinner-border text-primary" role="status">
+                                            <span class="visually-hidden">Loading...</span>
+                                        </div>
+                                        <p class="mt-2">Processing all questions in parallel... This may take a few moments.</p>
+                                        <p class="small text-muted">Questions are being processed simultaneously for faster results.</p>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="alert alert-warning">
+                        <h4 class="alert-heading">No questions available</h4>
+                        <p>The questionnaire for this vessel category has not been set up yet. Please contact the system administrator.</p>
+                    </div>
+                    
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="mb-0">Guidance</h3>
+            </div>
+            <div class="card-body">
+                <h5>How It Works</h5>
+                <p>Select a section from the dropdown menu, then click "Get Answers" to receive information for all questions in that section.</p>
+                
+                <h5>Processing Time</h5>
+                <p>Answers are generated using AI analysis of uploaded maritime regulations. This may take a few moments to process all questions in a section.</p>
+                
+                <h5>Results</h5>
+                <p>Each answer provides comprehensive information from maritime legislation, regulations, and marine orders in a well-structured format.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Include the marked.js library for markdown parsing -->
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Configure marked.js options
+        marked.setOptions({
+            gfm: true,          // Enable GitHub Flavored Markdown
+            breaks: true,       // Convert line breaks to <br>
+            headerIds: false,   // Don't add IDs to headers
+            mangle: false       // Don't mangle email addresses
+        });
+        
+        // Function to format content with proper bullet points and formatting using marked.js
+        function formatContentWithBullets(content) {
+            if (!content) return '';
+            
+            // Pre-process content before passing to marked
+            
+            // First, normalize line endings
+            content = content.replace(/\r\n/g, '\n');
+            
+            // Handle section headers (e.g., "1. Legislation" or "Section 88:")
+            content = content.replace(/(\d+\.\s+[\w\s]+)(-+)/g, '## $1');
+            content = content.replace(/(Section|Regulation|Order)\s+(\d+):\s+([^\n]+)/g, 
+                                    '**$1 $2:** $3');
+            
+            // Fix common formatting issues
+            
+            // Convert dash/hyphen lists to proper markdown lists
+            content = content.replace(/^(\s*)[-–—]\s+(.+)$/gm, '$1* $2');
+            
+            // Ensure proper spacing for lists
+            content = content.replace(/^(\*|\d+\.)\s*(.+)$/gm, '$1 $2');
+            
+            // Ensure proper spacing before and after lists for markdown to recognize them
+            content = content.replace(/^(\s*)(\*|\d+\.)\s/gm, '\n$1$2 ');
+            
+            // Improve formatting for equipment items and key terms
+            content = content.replace(/^(\s*)([A-Za-z0-9 ]+):\s*(.+)$/gm, '$1**$2:** $3');
+            
+            // Enhance section references (e.g., Section 6.12)
+            content = content.replace(/(Section|Regulation|Order)\s+([0-9\.]+)(?!\*\*)/g, '**$1 $2**');
+            
+            // Ensure proper spacing for paragraphs
+            content = content.replace(/\n{3,}/g, '\n\n');
+            
+            // Fix nested list indentation
+            const lines = content.split('\n');
+            let in_list = false;
+            for (let i = 0; i < lines.length; i++) {
+                if (/^\s*[\*\-]\s/.test(lines[i])) {
+                    in_list = true;
+                    // Check if this is a nested list item that needs proper indentation
+                    if (i > 0 && in_list && 
+                        !/^\s*[\*\-]\s/.test(lines[i-1]) && 
+                        !/^\s{2,}[\*\-]\s/.test(lines[i])) {
+                        lines[i] = '  ' + lines[i];
+                    }
+                } else if (lines[i].trim() === '') {
+                    in_list = false;
+                }
+            }
+            content = lines.join('\n');
+            
+            // Replace asterisk placeholders with proper document references
+            content = content.replace(/\*\*\*\*/g, 'Document Reference');
+            
+            try {
+                // Convert markdown to HTML using marked.js
+                let html = marked.parse(content);
+                
+                // Fix any remaining markdown that wasn't properly converted
+                // This handles cases where the markdown syntax might not be perfectly formatted
+                html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+                
+                return html;
+            } catch (error) {
+                console.error('Error parsing markdown:', error);
+                
+                // Fallback: manually convert basic markdown
+                let html = content;
+                // Convert bold text
+                html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+                // Convert italic text
+                html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+                // Convert headers
+                html = html.replace(/^# (.+)$/gm, '<h1>$1</h1>');
+                html = html.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+                html = html.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+                
+                return html;
+            }
+            
+        }
+        
+        // Set up custom question processing
+        document.querySelectorAll('.process-custom-btn').forEach(button => {
+            button.addEventListener('click', function() {
+                const sectionNum = this.getAttribute('data-section');
+                processCustomQuestion(sectionNum);
+            });
+        });
+        
+        // Function to process a custom question
+        function processCustomQuestion(sectionNum) {
+            const customQuestion = document.getElementById(`custom-question-${sectionNum}`).value.trim();
+            
+            if (!customQuestion) {
+                alert('Please enter a question');
+                return;
+            }
+            
+            // Show loading indicator
+            const loadingIndicator = document.getElementById(`custom-loading-${sectionNum}`);
+            const submitButton = document.querySelector(`[data-section="${sectionNum}"]`);
+            const responseContainer = document.getElementById(`custom-response-${sectionNum}`);
+            
+            if (loadingIndicator && submitButton) {
+                submitButton.disabled = true;
+                loadingIndicator.style.display = 'block';
+            }
+            
+            if (responseContainer) {
+                responseContainer.style.display = 'none';
+            }
+            
+            // Get CSRF token
+            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+            
+            // Get vessel ID from URL
+            const urlParts = window.location.pathname.split('/');
+            const vesselId = urlParts[urlParts.indexOf('questionnaire') + 1];
+            
+            // Make AJAX request
+            fetch(`/process-custom-question/${vesselId}/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': csrfToken,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    custom_question: customQuestion
+                })
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
+                }
+                return response.json();
+            })
+            .then(data => {
+                // Hide loading indicator
+                if (loadingIndicator) {
+                    loadingIndicator.style.display = 'none';
+                }
+                
+                // Enable submit button
+                if (submitButton) {
+                    submitButton.disabled = false;
+                }
+                
+                // Display the response
+                if (responseContainer) {
+                    const responseContent = document.getElementById(`custom-content-${sectionNum}`);
+                    
+                    // Format the raw response
+                    if (data.ai_response) {
+                        responseContent.innerHTML = `
+                            <div class="raw-response">
+                                <div>${formatContentWithBullets(data.ai_response)}</div>
+                            </div>`;
+                    } else {
+                        responseContent.innerHTML = `<div class="alert alert-info">No specific information found.</div>`;
+                    }
+                    
+                    responseContainer.style.display = 'block';
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                
+                // Hide loading indicator
+                if (loadingIndicator) {
+                    loadingIndicator.style.display = 'none';
+                }
+                
+                // Enable submit button
+                if (submitButton) {
+                    submitButton.disabled = false;
+                }
+                
+                // Show error message
+                if (responseContainer) {
+                    const responseContent = document.getElementById(`custom-content-${sectionNum}`);
+                    responseContent.innerHTML = `<div class="alert alert-danger">Error processing question: ${error.message}</div>`;
+                    responseContainer.style.display = 'block';
+                }
+            });
+        }
+        
+        // Set up individual question processing
+        document.querySelectorAll('.process-question-btn').forEach(button => {
+            button.addEventListener('click', function() {
+                const questionId = this.getAttribute('data-question-id');
+                processQuestion(questionId);
+            });
+        });
+        
+        // Function to process an individual question via AJAX
+        function processQuestion(questionId) {
+            // Show loading indicator
+            const loadingIndicator = document.getElementById(`question-loading-${questionId}`);
+            const processButton = document.querySelector(`[data-question-id="${questionId}"]`);
+            const responseContainer = document.getElementById(`question-response-${questionId}`);
+            
+            if (loadingIndicator && processButton) {
+                processButton.style.display = 'none';
+                loadingIndicator.style.display = 'inline-flex';
+            }
+            
+            // Get CSRF token
+            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+            
+            // Make AJAX request
+            fetch(`/answer-question/${questionId}/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': csrfToken,
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
+                }
+                return response.json();
+            })
+            .then(data => {
+                // Hide loading indicator
+                if (loadingIndicator) {
+                    loadingIndicator.style.display = 'none';
+                }
+                
+                // Display the response
+                if (responseContainer) {
+                    const responseContent = responseContainer.querySelector('.response-content');
+                    
+                    // Format the raw response
+                    if (data.ai_response) {
+                        responseContent.innerHTML = `
+                            <div class="raw-response">
+                                <div>${formatContentWithBullets(data.ai_response)}</div>
+                            </div>`;
+                    } else {
+                        responseContent.innerHTML = `<div class="alert alert-info">No specific information found.</div>`;
+                    }
+                    
+                    responseContainer.style.display = 'block';
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                
+                // Hide loading indicator
+                if (loadingIndicator) {
+                    loadingIndicator.style.display = 'none';
+                }
+                
+                // Show error message
+                if (responseContainer) {
+                    const responseContent = responseContainer.querySelector('.response-content');
+                    responseContent.innerHTML = `<div class="alert alert-danger">Error processing question: ${error.message}</div>`;
+                    responseContainer.style.display = 'block';
+                }
+                
+                // Show process button again
+                if (processButton) {
+                    processButton.style.display = 'inline-block';
+                }
+            });
+        }
+        
+        // Function to show the selected section
+        function showSection() {
+            // Hide all sections
+            document.querySelectorAll('.section-content').forEach(section => {
+                section.style.display = 'none';
+            });
+            
+            // Show the selected section
+            const selectedSection = document.getElementById(document.getElementById('section-selector').value);
+            if (selectedSection) {
+                selectedSection.style.display = 'block';
+            }
+        }
+        
+        // Set up the section selector
+        document.getElementById('section-selector').addEventListener('change', showSection);
+        
+        // Set up form submission handlers
+        document.querySelectorAll('form').forEach(form => {
+            form.addEventListener('submit', function(event) {
+                // Find the visible section
+                const visibleSection = document.querySelector('.section-content[style="display: block;"]') || 
+                                      document.querySelector('.section-content:not([style*="display: none"])');
+                
+                if (visibleSection) {
+                    // Get the section number from the ID
+                    const sectionId = visibleSection.id;
+                    const sectionNum = sectionId.split('-')[1];
+                    
+                    // Ensure all questions in the section are included
+                    // This fixes the issue where only individually processed questions were being submitted
+                    const allQuestionIds = [];
+                    visibleSection.querySelectorAll('.question-item').forEach(item => {
+                        const questionId = item.id.replace('question-item-', '');
+                        allQuestionIds.push(questionId);
+                    });
+                    
+                    // Clear existing question_ids inputs
+                    const existingInputs = form.querySelectorAll('input[name="question_ids"]');
+                    existingInputs.forEach(input => input.remove());
+                    
+                    // Add all question IDs to the form
+                    allQuestionIds.forEach(id => {
+                        const input = document.createElement('input');
+                        input.type = 'hidden';
+                        input.name = 'question_ids';
+                        input.value = id;
+                        form.appendChild(input);
+                    });
+                    
+                    // Show loading indicator
+                    const loadingIndicator = document.getElementById(`loading-indicator-${sectionNum}`);
+                    const submitButton = document.getElementById(`submit-btn-${sectionNum}`);
+                    
+                    if (loadingIndicator && submitButton) {
+                        submitButton.disabled = true;
+                        loadingIndicator.style.display = 'block';
+                        
+                        // Add visual indication that questions are being processed in parallel
+                        const questionItems = visibleSection.querySelectorAll('.question-item');
+                        questionItems.forEach(item => {
+                            const questionId = item.id.replace('question-item-', '');
+                            const loadingIndicator = document.getElementById(`question-loading-${questionId}`);
+                            const processButton = item.querySelector('.process-question-btn');
+                            
+                            if (loadingIndicator && processButton) {
+                                processButton.style.display = 'none';
+                                loadingIndicator.style.display = 'inline-flex';
+                            }
+                        });
+                    }
+                }
+            });
+        });
+    });
+    
+    function showSection() {
+        // Hide all sections
+        document.querySelectorAll('.section-content').forEach(section => {
+            section.style.display = 'none';
+        });
+        
+        // Show the selected section
+        const selectedSection = document.getElementById(document.getElementById('section-selector').value);
+        if (selectedSection) {
+            selectedSection.style.display = 'block';
+        }
+    }
+</script>
+{% endblock %}

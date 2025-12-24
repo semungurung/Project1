@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+
+{% block title %}Select Vessel Type - Legislation Tool{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <h2 class="section-title">Select Your Vessel Type</h2>
+        <p class="lead">Choose the category that best describes your vessel to get tailored regulatory information.</p>
+    </div>
+</div>
+
+{% if vessel_categories %}
+<div class="row row-cols-1 row-cols-md-2 g-4 mt-3">
+    {% for category in vessel_categories %}
+    <div class="col">
+        <div class="card h-100">
+            <div class="card-body">
+                <h3 class="card-title">{{ category.name }}</h3>
+                <p class="card-text">{{ category.description }}</p>
+                <a href="{% url 'questionnaire' vessel_id=category.id %}" class="btn btn-primary">Select</a>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="alert alert-info">
+            <h4 class="alert-heading">No vessel categories available</h4>
+            <p>The system administrator needs to set up vessel categories. If you're an administrator, please add vessel categories through the admin interface.</p>
+            
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="row mt-5">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="mb-0">About Vessel Categories</h3>
+            </div>
+            <div class="card-body">
+                <p>Different types of vessels are subject to different regulatory requirements. Selecting the correct vessel category ensures you receive the most relevant information.</p>
+                
+                <h5>Category Descriptions:</h5>
+                <ul>
+                    <li><strong>Fishing Vessels:</strong> Used for commercial fishing activities, including trawlers, longliners, and other fishing boats.</li>
+                    <li><strong>Passenger Vessels:</strong> Designed to carry passengers, including ferries, cruise ships, and tour boats.</li>
+                    <li><strong>Non-Passenger Vessels:</strong> Commercial vessels not designed for passenger transport, including cargo ships, tankers, and supply vessels.</li>
+                    <li><strong>Hire and Drive Vessels:</strong> Vessels available for hire and self-operation, including charter boats and rental watercraft.</li>
+                </ul>
+                
+                <p class="mb-0">If you're unsure which category applies to your vessel, select the one that most closely matches your vessel's primary purpose.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

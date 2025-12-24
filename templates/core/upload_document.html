@@ -1,0 +1,233 @@
+{% extends 'base.html' %}
+
+{% block title %}Upload Documents - Legislation Tool{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Get elements
+        const singleModeRadio = document.getElementById('single_mode');
+        const bulkModeRadio = document.getElementById('bulk_mode');
+        const singleUploadSection = document.getElementById('single-upload-section');
+        const bulkUploadSection = document.getElementById('bulk-upload-section');
+        const uploadForm = document.getElementById('upload-form');
+        const uploadButton = document.getElementById('upload-button');
+        
+        // Toggle between single and bulk upload modes
+        singleModeRadio.addEventListener('change', function() {
+            if (this.checked) {
+                singleUploadSection.style.display = 'block';
+                bulkUploadSection.style.display = 'none';
+                uploadButton.textContent = 'Upload Document';
+            }
+        });
+        
+        bulkModeRadio.addEventListener('change', function() {
+            if (this.checked) {
+                singleUploadSection.style.display = 'none';
+                bulkUploadSection.style.display = 'block';
+                uploadButton.textContent = 'Upload Documents';
+            }
+        });
+        
+        // Form validation
+        uploadForm.addEventListener('submit', function(event) {
+            if (singleModeRadio.checked) {
+                // Validate single upload
+                const title = document.getElementById('id_title').value.trim();
+                const document = document.getElementById('id_document').files[0];
+                
+                if (!title) {
+                    alert('Please enter a document title.');
+                    event.preventDefault();
+                    return;
+                }
+                
+                if (!document) {
+                    alert('Please select a PDF document to upload.');
+                    event.preventDefault();
+                    return;
+                }
+            } else {
+                // Validate bulk upload
+                const documents = document.getElementById('id_documents').files;
+                
+                if (documents.length === 0) {
+                    alert('Please select at least one PDF document to upload.');
+                    event.preventDefault();
+                    return;
+                }
+            }
+        });
+    });
+</script>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <h2 class="section-title">Upload Maritime Legislation Documents</h2>
+        <p class="lead">Upload PDF documents containing maritime legislation, regulations, and marine orders.</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="mb-0">Upload New Document</h3>
+            </div>
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data" id="upload-form">
+                    {% csrf_token %}
+                    
+                    <!-- Single Document Upload -->
+                    <div id="single-upload-section">
+                        <div class="mb-3">
+                            <label for="id_title" class="form-label">Document Title</label>
+                            <input type="text" name="title" class="form-control" id="id_title">
+                            <small class="form-text text-muted">
+                                Provide a descriptive title for the document.
+                            </small>
+                        </div>
+                        <div class="mb-3">
+                            <label for="id_document" class="form-label">PDF Document</label>
+                            <input type="file" name="document" class="form-control" id="id_document" accept=".pdf">
+                            <small class="form-text text-muted">
+                                Only PDF files are accepted. Maximum file size: 10MB.
+                            </small>
+                        </div>
+                        <div class="mb-3">
+                            <label for="id_document_type" class="form-label">Document Type</label>
+                            <select name="document_type" class="form-select" id="id_document_type">
+                                <option value="legislation">Legislation</option>
+                                <option value="regulation">Regulation</option>
+                                <option value="marine_order">Marine Order</option>
+                            </select>
+                            <small class="form-text text-muted">
+                                Select the type of document you are uploading.
+                            </small>
+                        </div>
+                    </div>
+                    
+                    <!-- Bulk Upload Section -->
+                    <div id="bulk-upload-section" style="display: none;">
+                        <div class="mb-3">
+                            <label for="id_documents" class="form-label">PDF Documents (Multiple)</label>
+                            <input type="file" name="documents" class="form-control" id="id_documents" accept=".pdf" multiple>
+                            <small class="form-text text-muted">
+                                Select multiple PDF files to upload at once. Maximum file size: 10MB per file.
+                            </small>
+                        </div>
+                        <div class="mb-3">
+                            <label for="id_bulk_document_type" class="form-label">Document Type for All Files</label>
+                            <select name="bulk_document_type" class="form-select" id="id_bulk_document_type">
+                                <option value="legislation">Legislation</option>
+                                <option value="regulation">Regulation</option>
+                                <option value="marine_order">Marine Order</option>
+                            </select>
+                            <small class="form-text text-muted">
+                                All uploaded files will be assigned this document type.
+                            </small>
+                        </div>
+                        <div class="mb-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="use_filename_as_title" name="use_filename_as_title" checked>
+                                <label class="form-check-label" for="use_filename_as_title">
+                                    Use filenames as document titles
+                                </label>
+                            </div>
+                            <small class="form-text text-muted">
+                                If checked, the filename (without extension) will be used as the document title.
+                            </small>
+                        </div>
+                    </div>
+                    
+                    <!-- Upload Mode Toggle -->
+                    <div class="mb-4">
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="upload_mode" id="single_mode" value="single" checked>
+                            <label class="form-check-label" for="single_mode">Single Document</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="upload_mode" id="bulk_mode" value="bulk">
+                            <label class="form-check-label" for="bulk_mode">Bulk Upload</label>
+                        </div>
+                    </div>
+                    
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary" id="upload-button">Upload Document(s)</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="mb-0">Document Guidelines</h3>
+            </div>
+            <div class="card-body">
+                <h5>Supported Document Types:</h5>
+                <ul>
+                    <li><strong>Legislation:</strong> Maritime laws and acts</li>
+                    <li><strong>Regulations:</strong> Detailed rules implementing legislation</li>
+                    <li><strong>Marine Orders:</strong> Specific orders and directives</li>
+                </ul>
+                
+                <h5>Naming Conventions:</h5>
+                <p>For single document uploads, provide a descriptive title. For bulk uploads, you can choose to use filenames as titles or have the system generate titles with timestamps.</p>
+                
+                <h5>Processing:</h5>
+                <p>After upload, documents are automatically processed to extract text content. This may take a few moments depending on the document size.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if documents %}
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="mb-0">Uploaded Documents</h3>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Title</th>
+                                <th>Document Type</th>
+                                <th>Upload Date</th>
+
+                                <th>Uploader</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for document in documents %}
+                            <tr>
+                                <td>{{ document.title }}</td>
+                                <td>{{ document.document_type }}</td>
+                                <td>{{ document.upload_date|date:"F j, Y, g:i a" }}</td>
+                                <td>{{ document.uploader.username|default:"Anonymous" }}</td>
+                                <td>
+                                    {% if document.processed %}
+                                    <span class="badge bg-success">Processed</span>
+                                    {% else %}
+                                    <span class="badge bg-warning text-dark">Processing</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

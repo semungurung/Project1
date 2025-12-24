@@ -1,0 +1,252 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - Legislation Tool{% endblock %}
+
+{% block extra_css %}
+<style>
+    .dashboard-card {
+        transition: transform 0.3s;
+    }
+    .dashboard-card:hover {
+        transform: translateY(-5px);
+    }
+    .stat-card {
+        border-left: 4px solid #0056b3;
+    }
+    .requirements-list {
+        max-height: 300px;
+        overflow-y: auto;
+    }
+    .requirement-item {
+        border-left: 3px solid #0056b3;
+        padding-left: 15px;
+        margin-bottom: 15px;
+    }
+    .vessel-badge {
+        background-color: #0056b3;
+    }
+    .chart-container {
+        height: 250px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h1 class="mb-3">Welcome, {{ user.username }}</h1>
+        <p class="lead">Your maritime regulation dashboard provides a personalized view of requirements based on your vessel information and questionnaire responses.</p>
+    </div>
+</div>
+
+<!-- Stats Row -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card stat-card h-100">
+            <div class="card-body">
+                <h5 class="card-title">Vessel Categories</h5>
+                <h2 class="display-4">{{ vessel_categories_count }}</h2>
+                <p class="text-muted">Categories you've completed questionnaires for</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card h-100">
+            <div class="card-body">
+                <h5 class="card-title">Questionnaires</h5>
+                <h2 class="display-4">{{ user_responses_count }}</h2>
+                <p class="text-muted">Completed questionnaires</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card h-100">
+            <div class="card-body">
+                <h5 class="card-title">Requirements</h5>
+                <h2 class="display-4">{{ total_requirements }}</h2>
+                <p class="text-muted">Total applicable requirements</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card h-100">
+            <div class="card-body">
+                <h5 class="card-title">Documents</h5>
+                <h2 class="display-4">{{ documents_count }}</h2>
+                <p class="text-muted">Processed documents</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Activity and Quick Actions -->
+<div class="row mb-4">
+    <div class="col-md-8">
+        <div class="card h-100">
+            <div class="card-header">
+                <h5 class="mb-0">Recent Activity</h5>
+            </div>
+            <div class="card-body">
+                {% if recent_responses %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Vessel Category</th>
+                                <th>Requirements</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for response in recent_responses %}
+                            <tr>
+                                <td>{{ response.submission_date|date:"M d, Y" }}</td>
+                                <td>{{ response.vessel_category.name }}</td>
+                                <td>{{ response.question_responses.count }}</td>
+                                <td>
+                                    <a href="{% url 'results' vessel_id=response.vessel_category.id %}" class="btn btn-sm btn-outline-primary">View</a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-center py-4">No recent activity. Start by completing a questionnaire.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <h5 class="mb-0">Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-3">
+                    <a href="{% url 'vessel_selection' %}" class="btn btn-primary">Start New Questionnaire</a>
+                    {% if user.is_staff %}
+                    <a href="{% url 'upload_document' %}" class="btn btn-outline-primary">Upload Document</a>
+                    {% endif %}
+                    {% if recent_responses %}
+                    <a href="{% url 'results' vessel_id=recent_responses.0.vessel_category.id %}" class="btn btn-outline-primary">View Latest Results</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Key Requirements -->
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Key Requirements</h5>
+                {% if vessel_categories %}
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" id="vesselDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                        {% if selected_vessel %}{{ selected_vessel.name }}{% else %}All Vessels{% endif %}
+                    </button>
+                    <ul class="dropdown-menu" aria-labelledby="vesselDropdown">
+                        <li><a class="dropdown-item" href="{% url 'dashboard' %}">All Vessels</a></li>
+                        {% for vessel in vessel_categories %}
+                        <li><a class="dropdown-item" href="{% url 'dashboard' %}?vessel_id={{ vessel.id }}">{{ vessel.name }}</a></li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                {% if key_requirements %}
+                <div class="requirements-list">
+                    {% for req in key_requirements %}
+                    <div class="requirement-item">
+                        <h5>{{ req.question.text }}</h5>
+                        <p>{{ req.ai_response|truncatewords:50 }}</p>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="badge vessel-badge">{{ req.user_response.vessel_category.name }}</span>
+                            <a href="{% url 'results' vessel_id=req.user_response.vessel_category.id %}" class="btn btn-sm btn-outline-primary">View Details</a>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-center py-4">No requirements found. Complete a questionnaire to see applicable requirements.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Vessel Categories and Documents -->
+<div class="row">
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header">
+                <h5 class="mb-0">Your Vessel Categories</h5>
+            </div>
+            <div class="card-body">
+                {% if vessel_categories %}
+                <div class="list-group">
+                    {% for vessel in vessel_categories %}
+                    <a href="{% url 'questionnaire' vessel_id=vessel.id %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        {{ vessel.name }}
+                        <span class="badge bg-primary rounded-pill">{{ vessel.responses_count }} questionnaires</span>
+                    </a>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-center py-4">No vessel categories found. Start by selecting a vessel category.</p>
+                <div class="text-center">
+                    <a href="{% url 'vessel_selection' %}" class="btn btn-primary">Select Vessel Category</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header">
+                <h5 class="mb-0">Recent Documents</h5>
+            </div>
+            <div class="card-body">
+                {% if recent_documents %}
+                <div class="list-group">
+                    {% for doc in recent_documents %}
+                    <div class="list-group-item">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h5 class="mb-1">{{ doc.title }}</h5>
+                            <small>{{ doc.upload_date|date:"M d, Y" }}</small>
+                        </div>
+                        <p class="mb-1">{{ doc.filename }}</p>
+                        <small class="text-muted">Status: {% if doc.processed %}Processed{% else %}Pending{% endif %}</small>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-center py-4">No documents found.</p>
+                {% if user.is_staff %}
+                <div class="text-center">
+                    <a href="{% url 'upload_document' %}" class="btn btn-primary">Upload Document</a>
+                </div>
+                {% else %}
+                <p class="text-center">Documents can only be uploaded by administrators.</p>
+                {% endif %}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    // Add any dashboard-specific JavaScript here
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize any interactive elements
+    });
+</script>
+{% endblock %}

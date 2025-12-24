@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+
+{% block title %}Home - Legislation Tool{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="jumbotron bg-light p-5 rounded">
+            <h1 class="display-4">Legislation Readthrough Tool</h1>
+            <p class="lead">Simplifying complex legislation for easy understanding</p>
+            <hr class="my-4">
+            <p>This tool helps you understand relevant legislation based on your specific needs. Select a category, view questions, and receive clear, concise answers about legal requirements and implications.</p>
+            <div class="mt-4">
+                <a href="{% url 'vessel_selection' %}" class="btn btn-primary btn-lg">Get Started</a>
+                {% if not user.is_authenticated %}
+                <a href="{% url 'login' %}" class="btn btn-outline-secondary btn-lg ms-2">Login</a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-5">
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5 class="card-title">Legislation Analysis</h5>
+                <p class="card-text">Our system analyzes legislation to provide relevant information based on your selected category.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5 class="card-title">Organized Information</h5>
+                <p class="card-text">View answers to common questions organized by sections, with information from relevant legislation.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5 class="card-title">Clear Results</h5>
+                <p class="card-text">Receive structured answers with information from legislation, regulations, and orders in an easy-to-understand format.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-5">
+    <div class="col-md-12">
+        <h2 class="section-title">How It Works</h2>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-3">
+        <div class="card text-center h-100">
+            <div class="card-body">
+                <h1 class="display-4 text-primary">1</h1>
+                <h5 class="card-title">Select Category</h5>
+                <p class="card-text">Choose the relevant category for your legislation query.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center h-100">
+            <div class="card-body">
+                <h1 class="display-4 text-primary">2</h1>
+                <h5 class="card-title">View Questions</h5>
+                <p class="card-text">Browse predefined questions organized by sections.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center h-100">
+            <div class="card-body">
+                <h1 class="display-4 text-primary">3</h1>
+                <h5 class="card-title">AI Analysis</h5>
+                <p class="card-text">Our system analyzes legislation using advanced AI technology.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center h-100">
+            <div class="card-body">
+                <h1 class="display-4 text-primary">4</h1>
+                <h5 class="card-title">View Results</h5>
+                <p class="card-text">See legislation, regulations, and orders relevant to each question.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-5 mb-4">
+    <div class="col-md-12 text-center">
+        <a href="{% url 'vessel_selection' %}" class="btn btn-primary btn-lg">Get Started Now</a>
+    </div>
+</div>
+{% endblock %}
